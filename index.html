@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Advanced Realtime Weather App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #4facfe, #00f2fe);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .weather-app {
+      width: 100%;
+      max-width: 650px;
+      background: rgba(0, 0, 0, 0.5);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+    }
+    button {
+      padding: 10px 15px;
+      border: none;
+      background: #222;
+      color: #fff;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #444;
+    }
+    .current-weather {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .current-weather img {
+      width: 80px;
+    }
+    .temp {
+      font-size: 2em;
+      font-weight: bold;
+    }
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .forecast {
+      margin-top: 20px;
+    }
+    .forecast h3 {
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .forecast-list {
+      display: flex;
+      overflow-x: auto;
+      gap: 15px;
+      padding-bottom: 10px;
+    }
+    .forecast-item {
+      flex: 0 0 auto;
+      background: rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      min-width: 100px;
+    }
+    .forecast-item img {
+      width: 50px;
+    }
+    .update-time {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 0.9em;
+      color: #ffd;
+    }
+  </style>
+</head>
+<body>
+  <div class="weather-app">
+    <h2>🌍 Advanced Realtime Weather App</h2>
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Enter city name...">
+      <button onclick="setCity()">Search</button>
+      <button onclick="getWeatherByLocation()">📍</button>
+    </div>
+    <div id="weather"></div>
+    <div class="forecast" id="forecast"></div>
+    <div class="update-time" id="updateTime"></div>
+  </div>
+
+  <script>
+    const apiKey = "520a5085eb1f4e9bff53c88bc7d5473b";
+    let currentCity = null; // city name or {lat, lon}
+    let lastWeatherData = null;
+
+    // Set city from input
+    function setCity() {
+      const city = document.getElementById("cityInput").value.trim();
+      if (!city) return alert("Enter a city name!");
+      currentCity = city;
+      fetchWeatherData();
+      fetchForecastData();
+    }
+
+    // Get weather by GPS location
+    function getWeatherByLocation() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+          const { latitude, longitude } = pos.coords;
+          currentCity = { lat: latitude, lon: longitude };
+          fetchWeatherData();
+          fetchForecastData();
+        }, () => alert("Location access denied!"));
+      } else {
+        alert("Geolocation not supported.");
+      }
+    }
+
+    // Fetch weather from API
+    async function fetchWeatherData() {
+      try {
+        let url;
+        if (typeof currentCity === "string") {
+          url = `https://api.openweathermap.org/data/2.5/weather?q=${currentCity}&appid=${apiKey}&units=metric`;
+        } else if (currentCity && currentCity.lat && currentCity.lon) {
+          url = `https://api.openweathermap.org/data/2.5/weather?lat=${currentCity.lat}&lon=${currentCity.lon}&appid=${apiKey}&units=metric`;
+        }
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("City not found");
+        const data = await res.json();
+        lastWeatherData = data; // store for UI refresh
+        displayWeather(data);
+      } catch (err) {
+        document.getElementById("weather").innerHTML = `<p style="color: yellow;">${err.message}</p>`;
+      }
+    }
+
+    // Fetch 5-day forecast
+    async function fetchForecastData() {
+      try {
+        let url;
+        if (typeof currentCity === "string") {
+          url = `https://api.openweathermap.org/data/2.5/forecast?q=${currentCity}&appid=${apiKey}&units=metric`;
+        } else if (currentCity && currentCity.lat && currentCity.lon) {
+          url = `https://api.openweathermap.org/data/2.5/forecast?lat=${currentCity.lat}&lon=${currentCity.lon}&appid=${apiKey}&units=metric`;
+        }
+        const res = await fetch(url);
+        const data = await res.json();
+        displayForecast(data);
+      } catch {}
+    }
+
+    // Display current weather
+    function displayWeather(data) {
+      const sunrise = new Date(data.sys.sunrise * 1000).toLocaleTimeString();
+      const sunset = new Date(data.sys.sunset * 1000).toLocaleTimeString();
+      document.getElementById("weather").innerHTML = `
+        <div class="current-weather">
+          <h3>${data.name}, ${data.sys.country}</h3>
+          <img src="https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png" alt="">
+          <p class="temp">${data.main.temp}°C</p>
+          <p>${data.weather[0].description}</p>
+          <div class="details">
+            <p>Feels like: ${data.main.feels_like}°C</p>
+            <p>Min/Max: ${data.main.temp_min}°C / ${data.main.temp_max}°C</p>
+            <p>Humidity: ${data.main.humidity}%</p>
+            <p>Pressure: ${data.main.pressure} hPa</p>
+            <p>Wind: ${data.wind.speed} m/s</p>
+            <p>Sunrise: ${sunrise}</p>
+            <p>Sunset: ${sunset}</p>
+          </div>
+        </div>
+      `;
+    }
+
+    // Display forecast
+    function displayForecast(data) {
+      let forecastHTML = "<h3>5-Day Forecast</h3><div class='forecast-list'>";
+      const daily = {};
+      data.list.forEach(item => {
+        const date = new Date(item.dt * 1000).toLocaleDateString(undefined, { weekday: "short" });
+        if (!daily[date]) daily[date] = item;
+      });
+      Object.keys(daily).slice(0, 5).forEach(day => {
+        const item = daily[day];
+        forecastHTML += `
+          <div class="forecast-item">
+            <p>${day}</p>
+            <img src="https://openweathermap.org/img/wn/${item.weather[0].icon}.png" alt="">
+            <p>${item.main.temp.toFixed(1)}°C</p>
+            <p>${item.weather[0].description}</p>
+          </div>
+        `;
+      });
+      forecastHTML += "</div>";
+      document.getElementById("forecast").innerHTML = forecastHTML;
+    }
+
+    // Update UI every 1 second (clock & temp remains)
+    setInterval(() => {
+      if (lastWeatherData) {
+        document.getElementById("updateTime").innerText = "Last updated: " + new Date().toLocaleTimeString();
+      }
+    }, 1000);
+
+    // Refresh weather every 60 seconds
+    setInterval(() => {
+      if (currentCity) {
+        fetchWeatherData();
+        fetchForecastData();
+      }
+    }, 60000);
+
+    // Auto-load location weather
+    getWeatherByLocation();
+  </script>
+</body>
+</html>
